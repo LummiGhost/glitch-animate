@@ -4,7 +4,7 @@ export default defineConfig({
   root: "demo",
   base: "./",
   build: {
-    outDir: "../dist",
+    outDir: "../dist/demo",
     emptyOutDir: true
   }
 });
