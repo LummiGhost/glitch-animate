@@ -69,10 +69,10 @@ export class Channel {
 ```
 
 **注意**: Channel 现在有两个力字段：
-- `force`: 约束力，在每次约束迭代前被清零
-- `externalForce`: 外部力（如拖拽适配器），在每帧积分后清零
+- `force`: 约束力，在每次约束迭代前被清零。
+- `externalForce`: 外部力（如拖拽适配器），在每帧所有子步与迭代完成后由 `Solver` 统一清零。
 
-这样设计使得外部力可以在整个约束求解过程中保持有效。
+这样设计使得外部力可以在整个约束求解过程中（跨子步与多次迭代）保持有效。
 
 Channel.step 的参考实现。
 
@@ -104,7 +104,6 @@ step(dt: number) {
   this.v = v2;
   this.value = x2;
   this.force = 0;
-  this.externalForce = 0;
 
   // epsilon 贴合
   const eps = this.params.epsilon;
@@ -183,6 +182,7 @@ ForceSolver 生命周期。
 1. 每子步先清理通道约束力（force 字段，不清理 externalForce）。
 2. 执行 N 次约束迭代：每次遍历 constraints 调用 solve，累积约束力到 force 字段。
 3. 执行通道 step，同时使用 force（约束力）和 externalForce（外部力）。
+4. 在所有子步与迭代完成后，统一清除 `externalForce`。
 
 ProjectionSolver 生命周期（当前未实现）。
 

@@ -27,7 +27,7 @@ export class Channel {
     
     // Validate mass to prevent division by zero or negative dynamics
     if (this.params.mass <= 0) {
-      throw new Error(`Channel mass must be positive, got ${this.params.mass}`);
+      throw new Error("Channel mass must be positive");
     }
   }
 
@@ -75,7 +75,6 @@ export class Channel {
     this.v = v2;
     this.value = x2;
     this.force = 0;
-    this.externalForce = 0;
 
     const eps = this.params.epsilon;
     if (Math.abs(this.target - this.value) < eps && Math.abs(this.v) < eps) {
@@ -87,7 +86,6 @@ export class Channel {
     this.value = this.target;
     this.v = 0;
     this.force = 0;
-    this.externalForce = 0;
   }
 
   isSleeping(posEps: number, velEps: number): boolean {

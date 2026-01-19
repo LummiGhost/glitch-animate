@@ -68,7 +68,14 @@ export class Engine {
     this.refCache.clear();
 
     // Apply renderer preparation for this specific node
-    this.renderer.prepare(node);
+    if (node.element) {
+      node.element.style.willChange = "transform, opacity";
+    }
+
+    if (this.renderer.prepare) {
+      this.renderer.prepare(this);
+    }
+
     return node;
   }
 
