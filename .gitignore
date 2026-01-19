@@ -1,0 +1,32 @@
+# dependencies
+node_modules/
+
+# builds
+dist/
+dist-*/
+
+# vite
+.vite/
+
+# tests
+coverage/
+
+# logs
+*.log
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+
+# local env
+.env
+.env.*
+
+# OS/editor
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
+
+# custom
+temp/
