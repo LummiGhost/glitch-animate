@@ -1,6 +1,6 @@
 import "./styles.css";
 
-import { Engine, bounds, follow, snap, attachPointerDrag } from "../src";
+import { Engine, bounds, follow, attachPointerDrag } from "../src";
 
 const elStage = document.querySelector<HTMLElement>("#stage");
 const elA = document.querySelector<HTMLElement>("#a");
