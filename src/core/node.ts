@@ -71,14 +71,25 @@ export class Node {
 
     this.currentState = name;
 
-    // Current behavior: apply provided keys; missing keys keep existing targets.
-    // merge option is kept for API compatibility.
-    void opts;
+    const merge = opts?.merge ?? true;
 
-    for (const [k, v] of Object.entries(pose)) {
-      if (v == null) continue;
-      const ch = this.ensureChannel(k, v, this.channelParams?.[k]);
-      ch.setTarget(v);
+    if (merge) {
+      // Merge mode: only update channels specified in the pose
+      for (const [k, v] of Object.entries(pose)) {
+        if (v == null) continue;
+        const ch = this.ensureChannel(k, v, this.channelParams?.[k]);
+        ch.setTarget(v);
+      }
+    } else {
+      // Non-merge mode: reset all channels to their default values, then apply pose
+      for (const ch of this.channels.values()) {
+        ch.setTarget(ch.value);
+      }
+      for (const [k, v] of Object.entries(pose)) {
+        if (v == null) continue;
+        const ch = this.ensureChannel(k, v, this.channelParams?.[k]);
+        ch.setTarget(v);
+      }
     }
 
     this.wake();

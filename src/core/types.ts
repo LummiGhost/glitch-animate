@@ -15,13 +15,13 @@ export interface EngineOptions {
   dtClamp?: number;
   substeps?: number;
   iterations?: number;
-  solverType?: SolverType;
+  solverType?: SolverType; // Note: Only "force" is currently implemented
 
   sleepPositionEps?: number;
   sleepVelocityEps?: number;
   sleepFrames?: number;
 
-  enableLayoutRead?: boolean;
+  enableLayoutRead?: boolean; // Reserved for future use
   renderer?: Renderer;
 
   onFrameStats?: (stats: FrameStats) => void;
