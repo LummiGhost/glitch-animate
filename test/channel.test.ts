@@ -29,4 +29,9 @@ describe("Channel", () => {
     expect(ch.value).toBe(ch.target);
     expect(ch.v).toBe(0);
   });
+
+  it("throws error for invalid mass", () => {
+    expect(() => new Channel(0, { mass: 0 })).toThrow("Channel mass must be positive");
+    expect(() => new Channel(0, { mass: -1 })).toThrow("Channel mass must be positive");
+  });
 });
