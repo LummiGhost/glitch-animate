@@ -2,13 +2,6 @@ import type { Renderer } from "../core/types";
 import type { Engine } from "../core/engine";
 
 export class DOMRenderer implements Renderer {
-  prepare(engine: Engine): void {
-    for (const node of engine.nodes.values()) {
-      if (!node.element) continue;
-      node.element.style.willChange = "transform, opacity";
-    }
-  }
-
   render(engine: Engine): void {
     for (const node of engine.nodes.values()) {
       const el = node.element;

@@ -197,7 +197,13 @@ export interface Renderer {
   prepare?(engine: Engine): void;
   render(engine: Engine): void;
 }
+```
 
+**更新说明**:
+- 自 v0.2 起，`willChange: transform, opacity` 的设置已从渲染器准备阶段移至 `Engine.registerNode()` 中自动处理。
+- `Renderer.prepare()` 目前变为可选方法。如果自定义渲染器需要进行全局初始化（例如创建共用的 Canvas 上下文或注入全局样式），仍可实现此方法。
+
+```ts
 export class DOMRenderer implements Renderer {
   render(engine: Engine): void;
 }
