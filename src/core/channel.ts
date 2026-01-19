@@ -14,6 +14,7 @@ export class Channel {
   target: number;
   v: number;
   force: number;
+  externalForce: number;
   params: Required<ChannelParams>;
 
   constructor(initial: number, params?: ChannelParams) {
@@ -21,7 +22,13 @@ export class Channel {
     this.target = initial;
     this.v = 0;
     this.force = 0;
+    this.externalForce = 0;
     this.params = { ...DEFAULT_PARAMS, ...(params ?? {}) };
+    
+    // Validate mass to prevent division by zero or negative dynamics
+    if (this.params.mass <= 0) {
+      throw new Error("Channel mass must be positive");
+    }
   }
 
   setTarget(x: number): void {
@@ -48,7 +55,7 @@ export class Channel {
     const spring = k * (this.target - x);
     const damper = -c * v;
 
-    const a = (spring + damper + this.force) / m;
+    const a = (spring + damper + this.force + this.externalForce) / m;
 
     let v2 = v + a * dt;
 
@@ -59,7 +66,7 @@ export class Channel {
     }
 
     const fr = this.params.friction;
-    if (fr > 0 && this.force === 0) {
+    if (fr > 0 && this.force === 0 && this.externalForce === 0) {
       v2 *= 1 - fr;
     }
 

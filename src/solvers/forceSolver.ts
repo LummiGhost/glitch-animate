@@ -33,5 +33,10 @@ export class ForceSolver implements Solver {
         }
       }
     }
+
+    // Clear external forces after all substeps and iterations are complete
+    for (const node of this.engine.nodes.values()) {
+      for (const ch of node.channels.values()) ch.externalForce = 0;
+    }
   }
 }

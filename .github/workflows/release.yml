@@ -1,0 +1,90 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch:
+    inputs:
+      publishNpm:
+        description: "Publish to npm (requires NPM_TOKEN)"
+        required: true
+        default: "false"
+      distTag:
+        description: "npm dist-tag (e.g. next, latest)"
+        required: true
+        default: "next"
+      prerelease:
+        description: "Create GitHub prerelease"
+        required: true
+        default: "true"
+
+permissions:
+  contents: write
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+          registry-url: https://registry.npmjs.org
+
+      - name: Install
+        run: npm ci
+
+      - name: Typecheck
+        run: npm run typecheck
+
+      - name: Test
+        run: npm test
+
+      - name: Build
+        run: npm run build
+
+      - name: Pack
+        run: npm pack
+
+      - name: Determine release flags
+        id: flags
+        shell: bash
+        run: |
+          REF_NAME="${GITHUB_REF_NAME}"
+
+          # Prefer explicit workflow_dispatch inputs; otherwise infer from tag naming.
+          if [ "${GITHUB_EVENT_NAME}" = "workflow_dispatch" ]; then
+            echo "publish_npm=${{ inputs.publishNpm }}" >> "$GITHUB_OUTPUT"
+            echo "dist_tag=${{ inputs.distTag }}" >> "$GITHUB_OUTPUT"
+            echo "prerelease=${{ inputs.prerelease }}" >> "$GITHUB_OUTPUT"
+          else
+            if [[ "$REF_NAME" == *"-"* ]]; then
+              echo "publish_npm=false" >> "$GITHUB_OUTPUT"
+              echo "dist_tag=next" >> "$GITHUB_OUTPUT"
+              echo "prerelease=true" >> "$GITHUB_OUTPUT"
+            else
+              echo "publish_npm=true" >> "$GITHUB_OUTPUT"
+              echo "dist_tag=latest" >> "$GITHUB_OUTPUT"
+              echo "prerelease=false" >> "$GITHUB_OUTPUT"
+            fi
+          fi
+
+      - name: Publish to npm
+        if: ${{ steps.flags.outputs.publish_npm == 'true' }}
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+        run: npm publish --tag ${{ steps.flags.outputs.dist_tag }}
+
+      - name: Create GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          prerelease: ${{ steps.flags.outputs.prerelease }}
+          generate_release_notes: true
+          files: |
+            glitch-animate-*.tgz

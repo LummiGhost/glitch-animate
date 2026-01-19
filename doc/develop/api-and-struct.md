@@ -13,13 +13,13 @@ export interface EngineOptions {
   dtClamp?: number;       // 默认 0.033
   substeps?: number;      // 默认 3
   iterations?: number;    // 约束迭代次数，ForceSolver 默认 1-3，ProjectionSolver 默认 3-8
-  solverType?: SolverType;// 默认 "force"
+  solverType?: SolverType;// 默认 "force"（注意：当前仅实现了 force 求解器）
 
   sleepPositionEps?: number; // 默认 0.01
   sleepVelocityEps?: number; // 默认 0.01
   sleepFrames?: number;      // 连续多少帧满足阈值后休眠，默认 10
 
-  enableLayoutRead?: boolean; // 默认 false，允许 Read Phase 读取布局
+  enableLayoutRead?: boolean; // 默认 false，预留选项，未来用于 Read Phase 读取布局
   renderer?: Renderer;        // 默认 DOMRenderer
 
   onFrameStats?: (stats: FrameStats) => void; // 性能统计钩子
@@ -42,7 +42,7 @@ export interface FrameStats {
 
 ```ts
 export interface ChannelParams {
-  mass?: number;      // m
+  mass?: number;      // m (必须 > 0)
   stiffness?: number; // k
   damping?: number;   // c
   vmax?: number;      // 速度上限
@@ -54,7 +54,8 @@ export class Channel {
   value: number;
   target: number;
   v: number;
-  force: number;
+  force: number;          // 约束力，每次迭代清零
+  externalForce: number;  // 外部力（如拖拽），每帧清零
   params: Required<ChannelParams>;
 
   constructor(initial: number, params?: ChannelParams);
@@ -66,6 +67,12 @@ export class Channel {
   isSleeping(posEps: number, velEps: number): boolean;
 }
 ```
+
+**注意**: Channel 现在有两个力字段：
+- `force`: 约束力，在每次约束迭代前被清零。
+- `externalForce`: 外部力（如拖拽适配器），在每帧所有子步与迭代完成后由 `Solver` 统一清零。
+
+这样设计使得外部力可以在整个约束求解过程中（跨子步与多次迭代）保持有效。
 
 Channel.step 的参考实现。
 
@@ -81,7 +88,7 @@ step(dt: number) {
   const spring = k * (this.target - x);
   const damper = -c * v;
 
-  const a = (spring + damper + this.force) / m;
+  const a = (spring + damper + this.force + this.externalForce) / m;
 
   let v2 = v + a * dt;
   const vmax = this.params.vmax;
@@ -89,7 +96,7 @@ step(dt: number) {
   if (v2 < -vmax) v2 = -vmax;
 
   // friction 为 0..1，建议在没有外力且接近目标时增强
-  const fr = this详.params.friction;
+  const fr = this.params.friction;
   v2 *= (1 - fr);
 
   const x2 = x + v2 * dt;
@@ -135,7 +142,7 @@ export class Node {
   ensureChannel(name: string, initial?: number, params?: ChannelParams): Channel;
 
   defineState(name: string, pose: Pose): void;
-  setState(name: string, opts?: { merge?: boolean }): void; // merge true 仅覆盖 pose 中的键
+  setState(name: string, opts?: { merge?: boolean }): void; // merge true(默认)仅覆盖 pose 中的键；false 时会将所有通道目标设为当前值后再应用 pose
   overrideTarget(pose: Pose): void;
 
   isSleeping(posEps: number, velEps: number, sleepFrames: number): boolean;
@@ -172,11 +179,12 @@ export interface Solver {
 
 ForceSolver 生命周期。
 
-1. 每子步先清理通道外力。
-2. 执行 N 次约束迭代：每次遍历 constraints 调用 solve，累积外力。
-3. 执行通道 step。
+1. 每子步先清理通道约束力（force 字段，不清理 externalForce）。
+2. 执行 N 次约束迭代：每次遍历 constraints 调用 solve，累积约束力到 force 字段。
+3. 执行通道 step，同时使用 force（约束力）和 externalForce（外部力）。
+4. 在所有子步与迭代完成后，统一清除 `externalForce`。
 
-ProjectionSolver 生命周期。
+ProjectionSolver 生命周期（当前未实现）。
 
 1. 每子步先执行通道的预测积分，得到 x*
 2. 执行 N 次投影约束迭代，直接调整 value。
@@ -189,7 +197,13 @@ export interface Renderer {
   prepare?(engine: Engine): void;
   render(engine: Engine): void;
 }
+```
 
+**更新说明**:
+- 自 v0.2 起，`willChange: transform, opacity` 的设置已从渲染器准备阶段移至 `Engine.registerNode()` 中自动处理。
+- `Renderer.prepare()` 目前变为可选方法。如果自定义渲染器需要进行全局初始化（例如创建共用的 Canvas 上下文或注入全局样式），仍可实现此方法。
+
+```ts
 export class DOMRenderer implements Renderer {
   render(engine: Engine): void;
 }

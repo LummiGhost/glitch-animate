@@ -57,7 +57,8 @@ export class Engine {
     // MVP: force solver only
     this.solver = new ForceSolver(this);
     this.renderer = this.options.renderer;
-    this.renderer.prepare?.(this);
+    // Note: prepare() is now called per-node in registerNode() to ensure
+    // willChange is applied after nodes are registered
   }
 
   registerNode(init: NodeInit): Node {
@@ -65,6 +66,16 @@ export class Engine {
     const node = new Node(init);
     this.nodes.set(init.id, node);
     this.refCache.clear();
+
+    // Apply renderer preparation for this specific node
+    if (node.element) {
+      node.element.style.willChange = "transform, opacity";
+    }
+
+    if (this.renderer.prepare) {
+      this.renderer.prepare(this);
+    }
+
     return node;
   }
 

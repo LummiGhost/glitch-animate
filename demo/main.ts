@@ -1,6 +1,6 @@
 import "./styles.css";
 
-import { Engine, bounds, follow, snap, attachPointerDrag } from "../src";
+import { Engine, bounds, follow, attachPointerDrag } from "../src";
 
 const elStage = document.querySelector<HTMLElement>("#stage");
 const elA = document.querySelector<HTMLElement>("#a");
@@ -36,12 +36,12 @@ engine.addConstraint(follow({ a: "A.x", b: "B.x", offset: 160, kC: 650, cC: 70 }
 engine.addConstraint(bounds({ ch: "A.x", min: 0, max: 820, mode: "soft", kC: 1200, cC: 110 }));
 engine.addConstraint(bounds({ ch: "A.y", min: 0, max: 350, mode: "soft", kC: 1200, cC: 110 }));
 
-// snap grid
-const grid = Array.from({ length: 13 }, (_, i) => i * 60);
-engine.addConstraint(snap({ ch: "A.x", points: grid, radius: 10, strength: 1600, cC: 120 }));
-engine.addConstraint(snap({ ch: "A.y", points: grid, radius: 10, strength: 1600, cC: 120 }));
+// // snap grid
+// const grid = Array.from({ length: 13 }, (_, i) => i * 60);
+// engine.addConstraint(snap({ ch: "A.x", points: grid, radius: 10, strength: 1600, cC: 120 }));
+// engine.addConstraint(snap({ ch: "A.y", points: grid, radius: 10, strength: 1600, cC: 120 }));
 
-attachPointerDrag(engine, "A", { mode: "target" });
+attachPointerDrag(engine, "A", { mode: "force" });
 
 engine.setState("A", "idle");
 engine.setState("B", "idle");

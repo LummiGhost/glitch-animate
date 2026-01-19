@@ -70,8 +70,8 @@ export function attachPointerDrag(engine: Engine, nodeId: string, opts: DragOpti
     const ex = x - chX.value;
     const ey = y - chY.value;
 
-    chX.addForce(forceK * ex - forceC * chX.v);
-    chY.addForce(forceK * ey - forceC * chY.v);
+    chX.externalForce = forceK * ex - forceC * chX.v;
+    chY.externalForce = forceK * ey - forceC * chY.v;
 
     node.wake();
   };
