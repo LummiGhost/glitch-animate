@@ -21,9 +21,9 @@
 1. npm 包权限
    - 需要确保 npm 账号拥有 `glitch-animate` 的发布权限。
 
-2. GitHub 仓库 Secret
-   - 在 GitHub 仓库 Settings → Secrets and variables → Actions 中添加：
-     - `NPM_TOKEN`：用于 `npm publish` 的 token。
+2. GitHub 仓库 Secret（仅在发布到 npm 时需要）
+    - 在 GitHub 仓库 Settings → Secrets and variables → Actions 中添加：
+       - `NPM_TOKEN`：用于 `npm publish` 的 token。
 
 ## 发布策略
 
@@ -41,8 +41,8 @@
 
 GitHub Actions 会根据 tag 名是否包含 `-` 自动判断是否为 pre-release：
 
-- tag 含 `-` → GitHub Release 为 pre-release，npm 发布到 dist-tag `next`
-- tag 不含 `-` → GitHub Release 为正式版，npm 发布到 dist-tag `latest`
+- tag 含 `-` → GitHub Release 为 pre-release，默认 **不发布到 npm**
+- tag 不含 `-` → GitHub Release 为正式版，默认发布到 npm dist-tag `latest`
 
 ## 具体操作
 
@@ -70,6 +70,7 @@ GitHub Actions 会根据 tag 名是否包含 `-` 自动判断是否为 pre-relea
 
 进入 GitHub Actions → Release → Run workflow：
 
+- `publishNpm`：是否发布到 npm（默认 `false`）
 - `distTag`：默认 `next`（预发布推荐）
 - `prerelease`：默认 `true`
 

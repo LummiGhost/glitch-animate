@@ -6,6 +6,10 @@ on:
       - "v*"
   workflow_dispatch:
     inputs:
+      publishNpm:
+        description: "Publish to npm (requires NPM_TOKEN)"
+        required: true
+        default: "false"
       distTag:
         description: "npm dist-tag (e.g. next, latest)"
         required: true
@@ -56,19 +60,23 @@ jobs:
 
           # Prefer explicit workflow_dispatch inputs; otherwise infer from tag naming.
           if [ "${GITHUB_EVENT_NAME}" = "workflow_dispatch" ]; then
+            echo "publish_npm=${{ inputs.publishNpm }}" >> "$GITHUB_OUTPUT"
             echo "dist_tag=${{ inputs.distTag }}" >> "$GITHUB_OUTPUT"
             echo "prerelease=${{ inputs.prerelease }}" >> "$GITHUB_OUTPUT"
           else
             if [[ "$REF_NAME" == *"-"* ]]; then
+              echo "publish_npm=false" >> "$GITHUB_OUTPUT"
               echo "dist_tag=next" >> "$GITHUB_OUTPUT"
               echo "prerelease=true" >> "$GITHUB_OUTPUT"
             else
+              echo "publish_npm=true" >> "$GITHUB_OUTPUT"
               echo "dist_tag=latest" >> "$GITHUB_OUTPUT"
               echo "prerelease=false" >> "$GITHUB_OUTPUT"
             fi
           fi
 
       - name: Publish to npm
+        if: ${{ steps.flags.outputs.publish_npm == 'true' }}
         env:
           NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
         run: npm publish --tag ${{ steps.flags.outputs.dist_tag }}
