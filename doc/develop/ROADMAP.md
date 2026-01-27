@@ -15,8 +15,12 @@
 - Direction: lightweight, easy, declarative (script-only, no JS required by default)
 - 自动初始化：DOMContentLoaded 扫描 + 可选 MutationObserver（支持动态插入/移除）
 - Auto init: DOMContentLoaded scan + optional MutationObserver (dynamic add/remove)
-- 从 HTML 标签声明 state / target value / constraints（data-* / 自定义属性）
+- 从 HTML/CSS 标签声明 state / target value / constraints（data-* / 自定义属性）
 - Declare state / target value / constraints from HTML (data-* / custom attributes)
+- CSS/LESS DSL：用 selector + CSS variables 声明状态目标值与参数
+- CSS/LESS DSL: use selectors + CSS variables to declare targets and params
+- JSON motion 通道：导入外部设计工具的 keyframes/clips 并绑定到通道
+- JSON motion channel: import keyframes/clips from design tools and bind to channels
 - 状态切换：通过修改属性触发（例如 data-state），可配置过渡行为
 - State switching: triggered by attribute changes (e.g. data-state), configurable transitions
 - 入场/出场：声明 enter/exit 动画；出场支持“延迟移除/播放完成再移除”
