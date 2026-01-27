@@ -21,7 +21,7 @@ import {
   getDefaultChannelBinding,
   parseChannelBindings,
 } from "./parser";
-import type { BootstrapOptions, NodeBinding, MotionDocV1 } from "./types";
+import type { BootstrapOptions, NodeBinding, MotionDocV1, ConstraintSpec } from "./types";
 
 /**
  * Main declarative bootstrap class
@@ -308,8 +308,8 @@ export class DeclarativeBootstrap {
   /**
    * Create a constraint from a spec
    */
-  private createConstraint(binding: NodeBinding, spec: any): void {
-    const constraintId = `${binding.nodeId}-${spec.type}-${Math.random().toString(36).substr(2, 9)}`;
+  private createConstraint(binding: NodeBinding, spec: ConstraintSpec): void {
+    const constraintId = `${binding.nodeId}-${spec.type}-${Math.random().toString(36).substring(2, 11)}`;
 
     try {
       if (spec.type === "follow") {
@@ -403,6 +403,7 @@ export class DeclarativeBootstrap {
             for (const child of children) {
               if (child instanceof HTMLElement) {
                 this.setupNode(child);
+                this.setupConstraints(child);
               }
             }
           }
@@ -413,8 +414,19 @@ export class DeclarativeBootstrap {
           if (node instanceof HTMLElement) {
             const binding = this.nodeRegistry.getByElement(node);
             if (binding) {
+              // Clean up state observer
+              const observer = this.stateObservers.get(node);
+              if (observer) {
+                observer.disconnect();
+                this.stateObservers.delete(node);
+              }
+              
+              // Unregister from registry
               this.nodeRegistry.unregister(binding.nodeId);
-              // Note: Engine cleanup would need to be added
+              
+              // Note: Engine node cleanup would require engine.removeNode() API
+              // which is not yet implemented. For now, the node will remain in
+              // the engine but won't receive updates from the declarative system.
             }
           }
         }

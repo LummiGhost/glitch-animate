@@ -23,7 +23,7 @@ export function getNodeId(element: HTMLElement): string {
   if (id) return id;
   
   // Generate unique ID
-  return `ga-node-${Math.random().toString(36).substr(2, 9)}`;
+  return `ga-node-${Math.random().toString(36).substring(2, 11)}`;
 }
 
 /**
