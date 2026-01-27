@@ -97,13 +97,23 @@ export function parseFollowConstraint(element: HTMLElement): ConstraintSpec | nu
     const trimmed = part.trim();
     if (!trimmed) continue;
 
-    // Parse: channel = ref + offset
-    const match = trimmed.match(/^(\w+)\s*=\s*([#\w.-]+)\s*([+-]\s*[\d.]+)?$/);
+    // Parse: channel = ref + offset or channel = ref - offset
+    const match = trimmed.match(/^(\w+)\s*=\s*([#\w.-]+)\s*([+-])\s*([\d.]+)$/);
     if (match) {
       const channel = match[1];
       const ref = match[2];
-      const offset = match[3] ? parseFloat(match[3].replace(/\s+/g, "")) : 0;
+      const sign = match[3];
+      const value = parseFloat(match[4]);
+      const offset = sign === "+" ? value : -value;
       rules.push({ channel, ref, offset });
+    } else {
+      // Try without offset (default to 0)
+      const simpleMatch = trimmed.match(/^(\w+)\s*=\s*([#\w.-]+)$/);
+      if (simpleMatch) {
+        const channel = simpleMatch[1];
+        const ref = simpleMatch[2];
+        rules.push({ channel, ref, offset: 0 });
+      }
     }
   }
 
