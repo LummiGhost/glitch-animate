@@ -1,6 +1,42 @@
 # glitch-animate
 
-A constraint-based animation system for the web.
+A constraint-based, physics-driven animation system for the web.
+
+## Features
+
+**V0.1 - Imperative API**
+- Physics-based spring animations
+- Channel system for independent properties
+- Constraint solver (follow, bounds, snap)
+- DOM renderer with transform/opacity
+- Pointer drag interaction
+
+**V0.2 - Declarative API (New!)**
+- Zero-code animation via HTML + CSS
+- State-driven with `data-ga-state`
+- Declarative constraints
+- Auto-initialization
+- Respects `prefers-reduced-motion`
+
+## Quick Start
+
+### V0.2 Declarative (Recommended)
+
+```html
+<div data-ga data-ga-id="card" data-ga-state="idle">Card</div>
+
+<style>
+  [data-ga-id="card"] { --ga-x: 50px; --ga-opacity: 0.5; }
+  [data-ga-id="card"][data-ga-state="active"] { --ga-x: 200px; --ga-opacity: 1; }
+</style>
+
+<script type="module">
+  import { initGlobalAPI } from 'glitch-animate';
+  initGlobalAPI();
+</script>
+```
+
+See [V0.2 User Guide](./doc/user/v0.2-guide.md) for details.
 
 ## Development
 
