@@ -1,5 +1,9 @@
 This folder contains design docs, development notes, and user-facing docs.
 
+## User Guides
+
+- **V0.2 声明式 API 使用指南**: ./user/v0.2-guide.md
+
 ## Develop
 
 - Release process: ./develop/release-process.md

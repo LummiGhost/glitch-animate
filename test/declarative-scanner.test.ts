@@ -2,7 +2,7 @@
  * Tests for V0.2 declarative API - HTML scanner
  */
 
-import { describe, it, expect, beforeEach } from "vitest";
+import { describe, it, expect } from "vitest";
 import {
   isAnimatedElement,
   getNodeId,
@@ -118,8 +118,9 @@ describe("parseFollowConstraint", () => {
     const spec = parseFollowConstraint(el);
     expect(spec).toBeTruthy();
     expect(spec?.type).toBe("follow");
-    expect(spec?.data.rules).toHaveLength(1);
-    expect(spec?.data.rules[0]).toEqual({
+    const rules = spec?.data.rules as Array<{ channel: string; ref: string; offset: number }>;
+    expect(rules).toHaveLength(1);
+    expect(rules[0]).toEqual({
       channel: "x",
       ref: "#target.x",
       offset: 0,
@@ -130,21 +131,24 @@ describe("parseFollowConstraint", () => {
     const el = document.createElement("div");
     el.setAttribute("data-ga-follow", "x=#a.x+10; y=#a.y-5");
     const spec = parseFollowConstraint(el);
-    expect(spec?.data.rules).toHaveLength(2);
+    const rules = spec?.data.rules as Array<{ channel: string; ref: string; offset: number }>;
+    expect(rules).toHaveLength(2);
   });
 
   it("should parse with positive offset", () => {
     const el = document.createElement("div");
     el.setAttribute("data-ga-follow", "x=#a.x+100");
     const spec = parseFollowConstraint(el);
-    expect(spec?.data.rules[0].offset).toBe(100);
+    const rules = spec?.data.rules as Array<{ channel: string; ref: string; offset: number }>;
+    expect(rules[0].offset).toBe(100);
   });
 
   it("should parse with negative offset", () => {
     const el = document.createElement("div");
     el.setAttribute("data-ga-follow", "x=#a.x-50");
     const spec = parseFollowConstraint(el);
-    expect(spec?.data.rules[0].offset).toBe(-50);
+    const rules = spec?.data.rules as Array<{ channel: string; ref: string; offset: number }>;
+    expect(rules[0].offset).toBe(-50);
   });
 
   it("should return null if no attribute", () => {
@@ -176,16 +180,18 @@ describe("parseSnapConstraint", () => {
     const spec = parseSnapConstraint(el);
     expect(spec).toBeTruthy();
     expect(spec?.type).toBe("snap");
-    expect(spec?.data.specs).toHaveLength(1);
-    expect(spec?.data.specs[0].channel).toBe("x");
-    expect(spec?.data.specs[0].points).toEqual([0, 100, 200]);
+    const specs = spec?.data.specs as Array<{ channel: string; points: number[] }>;
+    expect(specs).toHaveLength(1);
+    expect(specs[0].channel).toBe("x");
+    expect(specs[0].points).toEqual([0, 100, 200]);
   });
 
   it("should parse multiple channel specs", () => {
     const el = document.createElement("div");
     el.setAttribute("data-ga-snap", "x:0,100; y:0,50");
     const spec = parseSnapConstraint(el);
-    expect(spec?.data.specs).toHaveLength(2);
+    const specs = spec?.data.specs as Array<{ channel: string; points: number[] }>;
+    expect(specs).toHaveLength(2);
   });
 
   it("should return null if no attribute", () => {
