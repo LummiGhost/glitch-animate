@@ -11,25 +11,37 @@
 
 ## V0.2
 
-- 支持从 HTML 标签中获取状态、值、约束条件等
-- support get state, value, constraints etc. from HTML tags
-- 更易用的 API 来定义约束条件
-- Friendly API for defining constraints
-- 更丰富的 demo 示例
-- More demo examples
-- 基础文档完善
-- Basic documentation improvement
+- 方向：轻量、易用、声明式（script 引入即可，默认不需要写 JS）
+- Direction: lightweight, easy, declarative (script-only, no JS required by default)
+- 自动初始化：DOMContentLoaded 扫描 + 可选 MutationObserver（支持动态插入/移除）
+- Auto init: DOMContentLoaded scan + optional MutationObserver (dynamic add/remove)
+- 从 HTML 标签声明 state / target value / constraints（data-* / 自定义属性）
+- Declare state / target value / constraints from HTML (data-* / custom attributes)
+- 状态切换：通过修改属性触发（例如 data-state），可配置过渡行为
+- State switching: triggered by attribute changes (e.g. data-state), configurable transitions
+- 入场/出场：声明 enter/exit 动画；出场支持“延迟移除/播放完成再移除”
+- Enter/exit: declarative enter/exit; exit can delay removal until animation completes
+- 辅助元素/标签：提供不可见 anchor/track 元素，其他元素可 follow/snap 到其通道
+- Helper elements/tags: invisible anchor/track elements, others can follow/snap to their channels
+- 样式解析与输出增强：transform / opacity + CSS variables（可选），基础单位处理（px/%/deg）
+- Style parsing/output: transform/opacity + optional CSS variables, basic units (px/%/deg)
+- 可访问性：默认尊重 prefers-reduced-motion，支持全局禁用/降级策略
+- Accessibility: respect prefers-reduced-motion, global disable/degrade options
+- 更丰富的 demo 示例 + 基础文档完善（以“复制一段 HTML 就能跑”为目标）
+- More demos + docs (goal: works by copying a snippet of HTML)
 
 ## V0.3
 
-- 提供更多补间函数支持
-    - 线性缓入缓出函数（一次、二次、三次、四次），可指定在多长时间内完成补间
-- More easing functions support
-    - Linear ease-in/ease-out (1st, 2nd, 3rd, 4th), with duration specification
-- 支持定时器控制
-- Timer control support
-- 支持循环动画、LFO 功能
-- Looping animations, LFO support
+- 声明式编排能力：延迟/并行/序列（不依赖 JS 初始化）
+- Declarative orchestration: delay/parallel/sequence (no JS initialization required)
+- 更多补间函数支持（可选）：线性缓入缓出（一次、二次、三次、四次），支持 duration
+- More easing (optional): linear ease-in/ease-out (1st-4th) with duration
+- 定时器与触发器（轻量）：interval/timeout、基于属性变化/元素进入视口触发（可选）
+- Timers & triggers (light): interval/timeout, attribute-change / in-viewport triggers (optional)
+- 循环动画、yoyo、LFO（以声明式参数暴露）
+- Looping, yoyo, LFO (exposed via declarative params)
+- 可选 JS 扩展点：仅用于复杂自定义 easing/表达式，不影响默认零代码使用
+- Optional JS extension points: for advanced easing/expressions, without impacting zero-code usage
 
 ## V0.4
 
@@ -56,5 +68,5 @@
 
 - More constraints: align, distance, ratio
 - Sleep optimization and frame stats
-- Basic overlay/devtools
+- Minimal debug overlay (opt-in)
 - CSS variables / style parsing
