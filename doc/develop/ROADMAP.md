@@ -15,8 +15,10 @@
 - Direction: lightweight, easy, declarative (script-only, no JS required by default)
 - 自动初始化：DOMContentLoaded 扫描 + 可选 MutationObserver（支持动态插入/移除）
 - Auto init: DOMContentLoaded scan + optional MutationObserver (dynamic add/remove)
-- 从 CSS 声明 约束、过渡行为、不同状态下的目标值（直接识别 CSS 样式中的变量作为目标值）（自定义 CSS variables + 自定义选择器）
-- Declare state / constraints from CSS (custom CSS variables + selectors)
+- 声明式 API：从 CSS 声明 约束、过渡行为、不同状态下的目标值（直接识别 CSS 样式中的变量作为目标值）（自定义 CSS variables + 自定义选择器）
+- Declarative API: declare constraints, transition behaviors, target values for different states via CSS (use custom CSS variables + selectors)
+- 支持 LESS 和 SASS 预处理器
+- Support LESS and SASS preprocessors
 - 通过修改 HTML class 属性或自定义的 data-* 属性切换状态
 - State switching via HTML class attribute or custom data-* attributes
 - 入场/出场：声明 enter/exit 动画；出场支持“延迟移除/播放完成再移除”
