@@ -13,6 +13,10 @@
 
 - 方向：轻量、易用、声明式（script 引入即可，默认不需要写 JS）
 - Direction: lightweight, easy, declarative (script-only, no JS required by default)
+- 设计文档（提案）：
+    - Architecture: ./v0.2/architecture.md
+    - API: ./v0.2/api.md
+    - Develop: ./v0.2/develop.md
 - 自动初始化：DOMContentLoaded 扫描 + 可选 MutationObserver（支持动态插入/移除）
 - Auto init: DOMContentLoaded scan + optional MutationObserver (dynamic add/remove)
 - 声明式 API：从 CSS 声明 约束、过渡行为、不同状态下的目标值（直接识别 CSS 样式中的变量作为目标值）（自定义 CSS variables + 自定义选择器）
