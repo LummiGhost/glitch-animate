@@ -1,326 +1,458 @@
 # V0.2 API 设计（提案）
 
-> 目标：让用户只通过 HTML + CSS 即可声明动画；必要时才编写少量 JS/TS（仅用于复杂动画函数）。
-> 
-> API 提供三种形态：
-> 1) 原生格式：HTML 属性 + CSS 自定义选择器 + CSS Variables
-> 2) 预处理器：LESS/SASS 语法糖（编译为原生格式）
-> 3) JSON：为未来独立设计工具保留（可编译为原生格式）
+本文定义 glitch-animate v0.2 的“声明式（默认零 JS）”对外 API。
 
-## 0. 命名约定与总体模型
+## 1. 目标与约束
 
-- 库前缀：`ga`（glitch-animate）
-- CSS 变量前缀：`--ga-`
-- “动画元素”识别：通过 HTML 属性标记（推荐 `data-ga`）或由全局选择器配置
-- “状态”不直接是 JS 概念，而是 **CSS 选择器造成的 computed values 变化**。
+### 1.1 目标
 
-### 0.1 核心映射
+1. **默认零 JS**：常规用例只需通过 `script` 引入库，并编写 HTML + CSS，即可得到可打断、可叠加的物理动效。
+2. **HTML 只表达运行时状态**：HTML 仅用于承载运行时状态（如 class / `data-state`），不承担动画定义。
+3. **CSS 负责动画定义**：动画定义通过 CSS DSL（基于 CSS custom properties）描述。
+4. **目标值复用业务变量**：目标值优先复用业务侧的 CSS custom properties（例如 `--transform/--opacity/--color`），避免强制引入一套新的“目标值变量命名体系”。
+5. **参数函数式表达**：motion/约束参数使用函数形式（例如 `spring(...)`、`bounds(...)`、`face-to(...)`），便于未来扩展（例如 tween、曲线、表达式）。
+6. **三种 API 形态一致**：原生 CSS DSL、LESS/SASS 语法糖、JSON 格式三者语义一致，且能互相编译/映射。
 
-- 每个元素对应一个 Node。
-- Node 的每个通道对应一个 Channel（标量）。
-- CSS 变量提供：
-  - 通道目标值（target）
-  - 通道动力学参数（mass/stiffness/damping/vmax/friction/epsilon）
-  - 约束声明（follow/bounds/snap …）
-  - 生命周期（enter/exit）
+### 1.2 非目标（v0.2 不强制）
 
-## 1. 原生格式 API（HTML + CSS Variables）
+1. 不强制提供完整的 CSS AST 解析（以 computed style 读取为主）。
+2. 不强制覆盖所有 CSS 属性的物理化过渡（先覆盖高价值通道）。
 
-### 1.1 HTML 属性
+## 2. API 形态
 
-#### `data-ga`
+v0.2 对外提供三种等价表达：
 
-将该元素标记为“参与声明式动画”。
+1. **原生格式（推荐）**：CSS DSL + 任意 CSS 选择器（由 class / `data-state` 等运行时状态驱动）。
+2. **预处理器格式**：LESS/SASS 提供语法糖，编译输出为原生格式。
+3. **JSON 格式**：为未来独立设计工具保留，编译输出为原生格式。
 
-- 形式：`data-ga`（boolean）
-- 示例：`<div data-ga></div>`
+## 3. 术语
 
-#### `data-ga-id`（可选）
+- **运行时状态（Runtime State）**：由应用/框架维护的状态表达，典型为 class 或 `data-state`。
+- **目标变量（Target Variables）**：业务侧自定义的 CSS custom properties（例如 `--x`）。不同状态下，目标变量的 computed 值不同。
+- **CSS DSL（系统变量）**：由系统约定的 custom properties（例如 `--ga`、`--ga-drag`、`--*-motion`、`--*-bind`、`--x-constraint`），用于描述“如何把目标变量映射为动画系统”的规则。
+- **通道（Channel）**：动画系统内部的标量量（x/y/rotate/opacity 等）。
+- **通道类型（Channel Type）**：通道的动画模型（例如 spring、tween）。
+- **约束（Constraint）**：跨通道/跨元素的关系规则（follow/bounds/snap 等）。
+- **生命周期（Lifecycle）**：通过选择器（class / `data-state`）提供不同目标值，以状态切换的方式体现 enter/exit。
 
-给元素一个稳定 ID，用于约束引用与调试。
+## 4. HTML：仅承载运行时状态
 
-- 形式：`data-ga-id="cardA"`
-- 默认：若缺省则自动生成（不保证稳定）
+HTML 不引入任何“动画定义属性”（不新增 `data-ga`、`data-ga-id`、`data-scope` 等）。
 
-#### `data-ga-scope`（可选）
+推荐的运行时状态表达方式：
 
-约束 selector 的查找范围。
+- class：`.is-hover`、`.is-open`、`.is-leaving`
+- `data-state`：`[data-state='open']`、`[data-state='leaving']`
 
-- 形式：`data-ga-scope="parent|document|closest(.foo)"`
-- v0.2 最小实现建议：先支持 `parent|document` 两种。
+动画系统只依赖“状态变化导致 computed style 变化”这一事实。
 
-#### `data-ga-enter` / `data-ga-exit`（可选）
+## 5. 元素识别（不依赖 data-*）
 
-显式触发 enter/exit 行为。
+运行时需要一个可 query 的入口来定位候选元素；同时还需要一个“角色声明”来区分不同用途的元素（动画元素、拖拽控制柄、锚点等）。
 
-- `data-ga-enter="1"`：触发入场（常用于动态插入的元素）
-- `data-ga-exit="1"`：触发出场（与 `data-ga-exit-remove` 配合）
-- `data-ga-exit-remove="1"`：动画结束后由库移除该元素
+v0.2 约定：
 
-> 注：如果用户只通过 class 切换状态，也可以完全不写 enter/exit 属性。
+1. 候选元素由全局 selector 决定（默认 `.ga`，实现阶段可调整）。
+2. 候选元素是否参与系统、以及参与的角色，由 CSS 变量 `--ga` 决定。
 
-### 1.2 通道目标值：`--ga-<channel>`
+全局 selector 覆盖（实现阶段再定，文档级约定）：
 
-在 CSS 中声明目标值。
+- `meta` 配置：`<meta name="glitch-animate" content="selector=.ga">`
 
-- `--ga-x`: `12px` / `50%`
-- `--ga-y`: `8px` / `-10%`
-- `--ga-rotate`: `45deg`
-- `--ga-scale`: `1.1`
-- `--ga-scale-x`, `--ga-scale-y`: `1.0`
-- `--ga-opacity`: `0..1`
+> 说明：仅靠 CSS custom properties 无法直接在 DOM 中 query 出“设置过某个变量的元素”，因此仍需要一个全局 selector 作为候选集入口。
 
-示例（通过 class 切换状态）：
+## 6. 原生格式：Native CSS API（v0.2）
+
+本节定义的 Native CSS API 参考以下设计原则：
+
+1. **角色用 `--ga` 声明**：元素是否参与系统、参与的角色由 `--ga` 决定。
+2. **目标值复用业务变量**：不同状态下通过 `--transform/--color/--rotate/--scale/...` 等目标变量表达目标值。
+3. **动画定义按属性/通道分散声明**：通过 `--<prop>-motion`、`--<channel>-constraint`、`--<prop>-bind` 为属性/通道声明其动画模型、约束与绑定。
+
+### 6.1 角色声明：`--ga`
+
+语法：
 
 ```css
-.card[data-ga] {
-  --ga-x: 0px;
-  --ga-y: 0px;
-  --ga-rotate: 0deg;
-  --ga-scale: 1;
-  --ga-opacity: 1;
-}
-
-.card[data-ga].is-hover {
-  --ga-y: -8px;
-  --ga-rotate: 2deg;
-  --ga-scale: 1.03;
-}
-
-.card[data-ga].is-hidden {
-  --ga-opacity: 0;
-  --ga-scale: 0.98;
-}
+--ga: element;
 ```
 
-> 说明：用户不需要写 JS 来“setState”，只要切换 class（由业务/框架做）即可。
+允许值（提案）：
 
-### 1.3 通道动力学参数：`--ga-<channel>-*`
+- `element`：参与动画系统（默认角色）。
+- `none`：显式不参与（用于候选 selector 过大时排除）。
 
-对单个通道配置动力学。
+> v0.2 仅要求 `element` 与 `none`；未来可扩展 `anchor`、`track`、`handler` 等，但不强制。
 
-- `--ga-x-mass: 1`
-- `--ga-x-stiffness: 220`
-- `--ga-x-damping: 26`
-- `--ga-x-vmax: 1200`
-- `--ga-x-friction: 0.02`
-- `--ga-x-epsilon: 0.001`
+### 6.2 交互声明：`--ga-drag`
 
-通用默认值（建议由库内置，无需用户写）：
+语法：
 
-- mass=1
-- stiffness=220
-- damping=26
-- vmax=Infinity
-- friction=0
-- epsilon=0.001
+```css
+--ga-drag: free;
+```
+
+允许值（提案）：
+
+- `free`：自由拖拽（x/y）。
+- `x`：仅 x 方向。
+- `y`：仅 y 方向。
+
+### 6.3 目标变量（Targets）
+
+目标变量用于表达“当前状态下的目标值”，由业务 CSS 在不同选择器下赋值。
+
+v0.2 建议内置识别（提案）：
+
+- `--transform`：目标 transform（最小支持 `translate(x,y)`，可扩展 rotate/scale）。
+- `--color`：目标颜色（HEX/RGB/HSL/OKLCH 等，取决于实现）。
+- `--rotate`：目标旋转（角度或关键字）。
+- `--scale`：目标缩放（number）。
 
 示例：
 
 ```css
-.card[data-ga] {
-  --ga-x-stiffness: 260;
-  --ga-x-damping: 28;
+.animation_element[data-status="idle"] {
+  --transform: translate(0px, 0px);
+  --color: #888888;
+  --rotate: locked;
+}
 
-  --ga-rotate-stiffness: 140;
-  --ga-rotate-damping: 18;
+.animation_element[data-status="1"] {
+  --transform: translate(300px, 200px);
+  --color: #ff0000;
 }
 ```
 
-### 1.4 约束声明（v0.2 最小集合）
+约定：
 
-#### 1) follow：`--ga-follow-<name>`
+- `--rotate: locked` 表示旋转通道锁定（语义等价于硬约束）；该关键字是否支持由实现决定。
 
-让当前元素跟随另一个元素（anchor）的某些通道。
+### 6.4 动画模型：`--<prop>-motion`
 
-- 变量：`--ga-follow: <selector> [offsetX] [offsetY] [strength]`
-- selector：CSS 选择器字符串，建议写成带引号的字符串（可选实现：不带引号也能解析）
-- offset：默认 `0px`
-- strength：可选，映射到约束刚度/阻尼比例
+为某个目标变量指定动画模型。
+
+语法：
+
+```css
+--transform-motion: spring(stiffness=200, damping=25);
+--color-motion: tween(colorSpace=oklch, curve=easeInOut3th, duration=500ms);
+--rotate-motion: face-to(#handler, offsetX=0, offsetY=0);
+```
+
+定义：
+
+- `--<prop>-motion` 的 `<prop>` 与目标变量名对齐（例如 `transform`/`color`/`rotate`/`scale`）。
+- motion 值为“函数调用”。v0.2 最小集合建议：
+  - `spring(...)`：二阶弹簧阻尼模型
+  - `tween(...)`：补间模型（可在 v0.2 后期落地；文档先定义）
+  - `face-to(...)`：面向目标（更像约束/派生通道，文档先定义）
+
+#### 6.4.1 spring
+
+```css
+--transform-motion: spring(stiffness=200, damping=25, mass=1);
+```
+
+参数（提案）：
+
+- `stiffness`（number）
+- `damping`（number）
+- `mass`（number，可选）
+
+#### 6.4.2 tween（预留）
+
+```css
+--scale-motion: tween(curve=easeOut2th, duration=300ms);
+```
+
+参数（提案）：
+
+- `curve`：内置曲线名或自定义曲线名
+- `duration`：`ms/s`
+- `colorSpace`：颜色插值空间（如 `oklch`）
+
+#### 6.4.3 face-to（预留）
+
+```css
+--rotate-motion: face-to(#handler, offsetX=0, offsetY=0);
+```
+
+语义：
+
+- 将 `rotate` 的目标值派生为“指向目标元素”的方向。
+
+### 6.5 约束：`--<channel>-constraint`
+
+约束按通道声明，变量名形如 `--x-constraint`、`--y-constraint`。
 
 示例：
 
 ```css
-.follower[data-ga] {
-  --ga-follow: ".anchor" 12px -8px 1;
-}
+--x-constraint: bounds(min=0px, max=300px);
+--y-constraint: bounds(min=0px, max=200px);
 ```
 
-解释：follower 的 (x,y) 跟随 `.anchor` 的 (x,y) 并加偏移。
+也允许简写为直接值（提案）：
 
-#### 2) bounds：`--ga-bounds`
+```css
+--y-constraint: 200px;
+```
 
-限制 x/y 在一定范围。
+语义（提案）：
 
-- `--ga-bounds-x: [min] [max] [mode]`
-- `--ga-bounds-y: [min] [max] [mode]`
-- mode：`soft|hard`（v0.2 建议先实现 soft）
+- `--<channel>-constraint: <value>` 的 `<value>` 如果是单个 length/number，则等价于 `lock(value)`。
+
+支持的约束函数（v0.2 最小集合建议）：
+
+- `bounds(min=<len>, max=<len>)`
+
+### 6.6 绑定：`--<prop>-bind`
+
+绑定用于将某个属性的目标值表示为表达式（而不是直接常量）。
 
 示例：
 
 ```css
-.panel[data-ga] {
-  --ga-bounds-x: -20px 20px soft;
-  --ga-bounds-y: -10px 10px soft;
-}
+--scale-bind: scale-handler.transform.x / 300;
 ```
 
-#### 3) snap：`--ga-snap`
+表达式语法（提案，v0.2 可先实现最小子集）：
 
-接近吸附点时产生吸附。
+- 支持运算：`+ - * /` 与括号
+- 支持 number 与 length
+- 支持引用：`<ref>.<prop>.<field>`
+  - `<ref>`：目标元素引用（推荐 `#id`；也允许省略 `#` 的 id 简写）
+  - `<prop>`：`transform` / `rotate` / `scale` 等
+  - `<field>`：`x` / `y` / `z` / `angle` / `value` 等（取决于 prop）
 
-- `--ga-snap-x: <p1> <p2> ... [radius]`
-- `--ga-snap-y: ...`
+说明：
+
+- 上例中的 `scale-handler` 视为 `#scale-handler` 的简写。
+
+### 6.7 生命周期与状态约定
+
+Native API 不要求专门的生命周期函数声明；生命周期可以直接通过“状态选择器”表达。
+
+建议约定以下 class（提案）：
+
+- `.on-enter`：入场初始值（由库自动添加/移除，或由业务控制）。
+- `.on-exit`：出场目标值（由库自动添加/移除，或由业务控制）。
+- `.on-hover`：hover 增强状态（通常由业务用 `:hover` 或 class 控制）。
 
 示例：
 
 ```css
-.card[data-ga] {
-  --ga-snap-x: 0px 120px 240px 12px;
+.animation_element.on-enter {
+  --transform: translate(-100px, -100px);
+  --color: #000000;
+  --scale: 0;
+}
+
+.animation_element.on-exit {
+  --transform: translate(500px, 0px);
+  --color: #ffffff;
+  --scale: 2;
 }
 ```
 
-> 说明：最后一个 `12px` 作为半径/阈值（具体规则在实现阶段定）。
+> v0.2 允许后续再引入“库自动触发 enter/exit”的更强语义（例如 `--ga-enter`/`--ga-exit`），但不作为 Native API 的必要条件。
 
-### 1.5 生命周期：enter / exit
+### 6.8 单位与值类型（v0.2 最小集合）
 
-#### enter 目标值：`--ga-enter-<channel>`
+- length：`px`、`%`
+- angle：`deg`
+- time：`ms`、`s`
+- color：HEX（v0.2 最小要求），可扩展 RGB/HSL/OKLCH
 
-- 在元素首次注册或 enter 触发时，先把通道 value 设为 `--ga-enter-*`
-- 然后 target 按当前 `--ga-*` 走
+## 7. Native API 示例（参考）
+
+以下示例为 Native API 的推荐写法，状态由 `data-status` 驱动。
+
+```html
+<div class="animation_element" id="anim1" data-status="idle">...</div>
+<div id="handler" class="handler"></div>
+<div id="scale-handler" class="scale-handler"></div>
+```
 
 ```css
-.toast[data-ga] {
-  --ga-enter-y: 12px;
-  --ga-y: 0px;
-  --ga-enter-opacity: 0;
-  --ga-opacity: 1;
+#scale-handler {
+  --ga: element;
+  --ga-drag: free;
+
+  --transform-motion: spring(stiffness=200, damping=25);
+  --x-constraint: bounds(min=0px, max=300px);
+  --y-constraint: 200px;
+}
+
+#handler {
+  --ga: element;
+  --ga-drag: free;
+
+  --x-constraint: bounds(min=0px, max=300px);
+  --y-constraint: bounds(min=0px, max=200px);
+}
+
+.animation_element {
+  --ga: element;
+
+  --transform-motion: spring(stiffness=200, damping=25);
+  --rotate-motion: face-to(#handler, offsetX=0, offsetY=0);
+  --color-motion: tween(colorSpace=oklch, curve=easeInOut3th, duration=500ms);
+  --scale-motion: tween(curve=easeOut2th, duration=300ms);
+  --scale-bind: scale-handler.transform.x / 300;
+}
+
+.animation_element[data-status="idle"] {
+  --transform: translate(0px, 0px);
+  --color: #888888;
+  --rotate: locked;
+}
+
+.animation_element[data-status="1"] {
+  --transform: translate(300px, 200px);
+  --color: #ff0000;
+}
+
+.animation_element[data-status="2"] {
+  --transform: translate(100px, 400px);
+  --color: #0000ff;
+}
+
+.animation_element.on-enter {
+  --transform: translate(-100px, -100px);
+  --color: #000000;
+  --scale: 0;
+}
+
+.animation_element.on-exit {
+  --transform: translate(500px, 0px);
+  --color: #ffffff;
+  --scale: 2;
+}
+
+.animation_element.on-hover {
+  --scale: 1.2;
+  --color: #00ff00;
 }
 ```
 
-#### exit 目标值：`--ga-exit-<channel>`
+## 8. 预处理器 API（LESS / SASS）
 
-当 exit 触发时，将 target 切到 `--ga-exit-*`。
+预处理器 API 只负责生成第 6 节定义的变量：`--ga`、`--ga-drag`、`--<prop>-motion`、`--<channel>-constraint`、`--<prop>-bind`。
 
-```css
-.toast[data-ga] {
-  --ga-exit-y: 8px;
-  --ga-exit-opacity: 0;
-}
-```
+### 8.1 SASS（建议形态）
 
-配合：
+- `@mixin ga_role($role)` → `--ga: <role>;`
+- `@mixin ga_drag($mode)` → `--ga-drag: <mode>;`
+- `@mixin ga_motion($prop, $fn, $args...)` → `--#{$prop}-motion: ...;`
+- `@mixin ga_constraint($channel, $fnOrValue)` → `--#{$channel}-constraint: ...;`
+- `@mixin ga_bind($prop, $expr)` → `--#{$prop}-bind: <expr>;`
 
-- `data-ga-exit="1"`
-- `data-ga-exit-remove="1"`（动画完成后移除）
+### 8.2 LESS（建议形态）
 
-### 1.6 辅助元素（anchors / tracks）
+- `.ga-role(@role)`
+- `.ga-drag(@mode)`
+- `.ga-motion(@prop, @expr)`
+- `.ga-constraint(@channel, @expr)`
+- `.ga-bind(@prop, @expr)`
 
-v0.2 提案：提供一个“不可见 anchor 元素”，只提供通道值但不渲染/不占布局。
+## 9. JSON 格式（为独立设计工具保留）
 
-- HTML：`<div data-ga-anchor="menu" hidden></div>`
-- CSS：对 anchor 也可声明 `--ga-*`，供其他元素 follow/snap
+JSON 格式用于表达与 Native CSS API 等价的信息，并能编译输出为第 6 节变量。
 
-最小实现建议：
-
-- `data-ga-anchor` 仅作为“可被选择器命中”的标识
-- hidden 元素默认不渲染（由 CSS 控制）
-
-## 2. 预处理器 API（LESS / SASS）
-
-目标：让用户用更短、更结构化的语法生成上面的 CSS variables。
-
-### 2.1 SASS（建议形态）
-
-- `@mixin ga($opts)` 输出 `--ga-*` 系列变量
-- `@mixin ga_channel($name, $opts)` 输出 `--ga-<channel>-*`
-- `@mixin ga_follow($selector, $offsetX: 0px, $offsetY: 0px, $strength: 1)` 输出 `--ga-follow: ...`
-
-示例（概念）：
-
-```scss
-.card {
-  &[data-ga] {
-    @include ga((x: 0px, y: 0px, rotate: 0deg, scale: 1));
-    @include ga_channel(x, (stiffness: 260, damping: 28));
-  }
-
-  &.is-hover[data-ga] {
-    @include ga((y: -8px, rotate: 2deg, scale: 1.03));
-  }
-}
-```
-
-> v0.2 文档先定义“应该长什么样”，实现可以后置。
-
-### 2.2 LESS（建议形态）
-
-- `.ga({...})` 输出 `--ga-*`
-- `.ga-channel(x, {...})`
-- `.ga-follow(".anchor", 12px, -8px, 1)`
-
-## 3. JSON 格式 API（为独立设计工具保留）
-
-JSON 不是运行时直接消费的唯一格式（可选），但必须具备：
-
-- 可表达元素选择器、通道目标值、通道参数、约束、enter/exit
-- 能够无损编译到“原生格式”（即一组 CSS vars + HTML attrs / selector rules）
-
-### 3.1 JSON Schema（提案）
+### 9.1 JSON Schema（提案）
 
 ```json
 {
   "version": "0.2",
   "globals": {
+    "selector": ".animation_element, #handler, #scale-handler",
     "reducedMotion": "respect",
     "observe": true
   },
   "nodes": [
     {
-      "selector": ".card",
-      "id": "card",
-      "channels": {
-        "x": { "target": "0px", "params": { "stiffness": 260, "damping": 28 } },
-        "y": { "target": "0px" },
-        "rotate": { "target": "0deg" },
-        "opacity": { "target": 1 }
+      "selector": ".animation_element",
+      "role": "element",
+      "drag": null,
+      "motions": {
+        "transform": { "type": "spring", "stiffness": 200, "damping": 25 },
+        "rotate": { "type": "face-to", "target": "#handler", "offset": [0, 0] },
+        "color": { "type": "tween", "colorSpace": "oklch", "curve": "easeInOut3th", "duration": "500ms" },
+        "scale": { "type": "tween", "curve": "easeOut2th", "duration": "300ms" }
+      },
+      "constraints": {
+        "x": null,
+        "y": null
+      },
+      "bind": {
+        "scale": "scale-handler.transform.x / 300"
       },
       "states": {
-        "default": { "x": "0px", "y": "0px" },
-        "hover": { "y": "-8px", "rotate": "2deg" }
-      },
-      "enter": { "opacity": 0, "y": "12px" },
-      "exit": { "opacity": 0, "y": "8px" },
-      "constraints": [
-        { "type": "follow", "target": ".anchor", "offset": ["12px", "-8px"], "strength": 1 }
-      ]
+        "[data-status='idle']": { "transform": "translate(0px, 0px)", "color": "#888888", "rotate": "locked" },
+        "[data-status='1']": { "transform": "translate(300px, 200px)", "color": "#ff0000" },
+        "[data-status='2']": { "transform": "translate(100px, 400px)", "color": "#0000ff" },
+        ".on-enter": { "transform": "translate(-100px, -100px)", "color": "#000000", "scale": 0 },
+        ".on-exit": { "transform": "translate(500px, 0px)", "color": "#ffffff", "scale": 2 },
+        ".on-hover": { "scale": 1.2, "color": "#00ff00" }
+      }
     }
   ]
 }
 ```
 
-### 3.2 JSON → 原生格式的编译规则（概要）
+### 9.2 JSON → Native CSS API 编译规则（概要）
 
-- `nodes[].selector` 生成 CSS 规则选择器
-- `channels.<name>.target` 生成 `--ga-<name>`
-- `channels.<name>.params.*` 生成 `--ga-<name>-*`
-- `enter/exit` 生成 `--ga-enter-*` / `--ga-exit-*`
-- `constraints[]` 编译为 `--ga-follow` / `--ga-bounds-x` / ...
+- `role` → `--ga: <role>`
+- `drag` → `--ga-drag: <mode>`
+- `motions.<prop>` → `--<prop>-motion: <fn(...)>`
+- `constraints.<channel>` → `--<channel>-constraint: <fn(...)|value>`
+- `bind.<prop>` → `--<prop>-bind: <expr>`
+- `states` → 生成对应选择器下的 `--transform/--color/...` 赋值
 
-## 4. JS/TS 扩展点（仅用于复杂动画函数）
+## 10. 扩展点（少量 JS/TS，仅复杂场景）
 
-为了满足“用户只在复杂场景才写 JS/TS”，保留一个可选扩展：
+Native API 中，扩展点主要用于：
 
-- `--ga-fn: "myEasing"` 或 `--ga-expr: "sin(t)"` 之类的声明
-- 运行时从 `globalThis.GlitchAnimate` 注册表读取函数
+1. 自定义补间曲线（`curve=<name>`）
+2. 自定义 motion 类型（`<prop>-motion: <fn(...)>`）
+3. 扩展表达式内置函数（用于 `--<prop>-bind`）
 
-最小约束：
+### 10.1 注册表（提案）
 
-- 默认不需要任何函数
-- 未注册时要安全降级（忽略或 fallback 到线性）
+运行时通过全局注册表查找扩展：
 
-> v0.2 可以只在文档定义这个扩展点，具体实现可后置。
+```js
+globalThis.GlitchAnimate = globalThis.GlitchAnimate || {};
+globalThis.GlitchAnimate.curves = {
+  easeInOut3th(t) {
+    // t: 0..1
+    return t;
+  }
+};
+```
+
+约定：
+
+- 未注册的名称必须安全降级（忽略并警告，或退化为默认行为）。
+- 内置曲线/内置 motion 应覆盖常见场景。
+
+### 10.2 motion/约束扩展（预留）
+
+后续版本可允许通过注册表扩展：
+
+- 新 motion 类型：`inertial(...)`、`noise(...)` 等
+- 新约束类型：`align(...)`、`distance(...)` 等
+
+## 11. 兼容性与失败模式
+
+1. 目标变量未定义或为空：该通道保持当前值（或使用默认值），并在 debug 模式警告。
+2. selector 未命中（follow 等）：该约束不生效，但元素自身通道仍可动画。
+3. 解析失败（非法单位/格式）：忽略该项并警告。
+4. reduced-motion：遵循全局策略（见架构/开发文档），可直接 snap 或降级参数。
 
 ---
 
-下一步：在开发文档中给出“解析与构建”的实现步骤、MutationObserver 策略、单位换算、remove 拦截策略与调试方式。
+实现落地细节与工程策略见：./develop.md
